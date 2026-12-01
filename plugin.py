@@ -1,5 +1,5 @@
 """
-<plugin key="IthoWifi" name="IthoWifi" author="Mark Heinis" version="0.0.1" wikilink="http://www.domoticz.com/wiki/plugins/plugin.html" externallink="https://github.com/galadril/Domoticz-Itho-Wifi-Plugin">
+<plugin key="IthoWifi" name="IthoWifi" author="Mark Heinis" version="0.0.2" wikilink="http://www.domoticz.com/wiki/plugins/plugin.html" externallink="https://github.com/galadril/Domoticz-Itho-Wifi-Plugin">
     <description>
         Plugin for sending commands to your Itho Wifi module.
         More info on that itho wifi module here: https://github.com/arjenhiemstra/ithowifi
@@ -76,20 +76,24 @@ class IthoPlugin:
             port = Parameters["Port"]
             base_url = f"http://{address}:{port}"
             if Level == 0 or Level == 10:  # Low
-                Domoticz.Debug("Sending Low command")
-                response = requests.get(base_url + self.sendLow)
-                Domoticz.Debug("Response from server: " + str(response.status_code))
-                Devices[Unit].Update(nValue=0, sValue="10")
+                path, nValue, sValue, name = self.sendLow, 0, "10", "Low"
             elif Level == 20:  # Medium
-                Domoticz.Debug("Sending Medium command")
-                response = requests.get(base_url + self.sendMedium)
-                Domoticz.Debug("Response from server: " + str(response.status_code))
-                Devices[Unit].Update(nValue=20, sValue="20")
+                path, nValue, sValue, name = self.sendMedium, 20, "20", "Medium"
             elif Level == 30:  # High
-                Domoticz.Debug("Sending High command")
-                response = requests.get(base_url + self.sendHigh)
-                Domoticz.Debug("Response from server: " + str(response.status_code))
-                Devices[Unit].Update(nValue=30, sValue="30")
+                path, nValue, sValue, name = self.sendHigh, 30, "30", "High"
+            else:
+                return
+            Domoticz.Debug("Sending " + name + " command")
+            try:
+                response = requests.get(base_url + path, timeout=10)
+            except requests.RequestException as e:
+                Domoticz.Error("Failed to send " + name + " command: " + str(e))
+                return
+            Domoticz.Debug("Response from server: " + str(response.status_code))
+            if response.ok:
+                Devices[Unit].Update(nValue=nValue, sValue=sValue)
+            else:
+                Domoticz.Error("Itho returned HTTP " + str(response.status_code) + " for " + name + " command")
 
     def onDisconnect(self, Connection):
         Domoticz.Log("onDisconnect called for connection to: " + Connection.Address + ":" + Connection.Port)
